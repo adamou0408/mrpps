@@ -18,12 +18,34 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  metabase:
+    image: metabase/metabase:latest
+    ports:
+      - "3001:3000"
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: metabase
+      MB_DB_PORT: 5432
+      MB_DB_USER: postgres
+      MB_DB_PASS: postgres
+      MB_DB_HOST: postgres
+      MB_JETTY_PORT: 3000
+      MB_EMBEDDING_SECRET_KEY: "${METABASE_EMBEDDING_SECRET:-your-embedding-secret}"
+      MB_JWT_SHARED_SECRET: "${METABASE_JWT_SECRET:-your-jwt-secret}"
+      MB_JWT_IDENTITY_PROVIDER_URI: "http://app:8000/api/etl/metabase/sso"
+      MB_JWT_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: mrp_platform
+      POSTGRES_MULTIPLE_DATABASES: mrp_platform,metabase
     ports:
       - "5432:5432"
     volumes:

@@ -12,7 +12,6 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
-    func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -45,49 +44,6 @@ class EtlPipeline(TimestampMixin, Base):
     last_run_status: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     last_run_duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     last_run_rows: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    created_by: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-
-
-class BiReport(TimestampMixin, Base):
-    __tablename__ = "bi_reports"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    source_table: Mapped[str] = mapped_column(String(255), nullable=False)
-    chart_type: Mapped[str] = mapped_column(String(50), nullable=False)
-    config: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
-    created_by: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-    is_shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    share_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    share_approved_by: Mapped[Optional[uuid.UUID]] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-
-
-class Dashboard(TimestampMixin, Base):
-    __tablename__ = "dashboards"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    layout: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
-    refresh_interval_seconds: Mapped[Optional[int]] = mapped_column(
-        Integer, nullable=True
-    )
-    is_shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    share_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    share_approved_by: Mapped[Optional[uuid.UUID]] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
     created_by: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )

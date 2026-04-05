@@ -3,15 +3,15 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.rbac import check_permission, require_permission
 from app.core.database import get_db
 from app.core.security import get_current_user
-from app.etl.bi_service import BiReportService
-from app.etl.dashboard_service import DashboardService
+from app.etl.metabase_service import MetabaseService
 from app.etl.pipeline_service import EtlPipelineService
 
 router = APIRouter()
@@ -41,40 +41,6 @@ class PipelineUpdate(BaseModel):
     is_active: bool | None = None
 
 
-class ReportCreate(BaseModel):
-    name: str
-    source_table: str
-    chart_type: str
-    config: dict[str, Any] | None = None
-
-
-class ReportUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    source_table: str | None = None
-    chart_type: str | None = None
-    config: dict[str, Any] | None = None
-
-
-class DashboardCreate(BaseModel):
-    name: str
-    description: str | None = None
-    layout: list[dict[str, Any]] | None = None
-    refresh_interval_seconds: int | None = None
-
-
-class DashboardUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    layout: list[dict[str, Any]] | None = None
-    refresh_interval_seconds: int | None = None
-
-
-class EmailSchedule(BaseModel):
-    cron: str
-    recipients: list[str]
-
-
 # ---------------------------------------------------------------------------
 # Helper to serialize models
 # ---------------------------------------------------------------------------
@@ -98,39 +64,6 @@ def _serialize_pipeline(p: Any) -> dict[str, Any]:
         "created_by": str(p.created_by),
         "created_at": p.created_at.isoformat() if p.created_at else None,
         "updated_at": p.updated_at.isoformat() if p.updated_at else None,
-    }
-
-
-def _serialize_report(r: Any) -> dict[str, Any]:
-    return {
-        "id": str(r.id),
-        "name": r.name,
-        "description": r.description,
-        "source_table": r.source_table,
-        "chart_type": r.chart_type,
-        "config": r.config,
-        "created_by": str(r.created_by),
-        "is_shared": r.is_shared,
-        "share_approved": r.share_approved,
-        "share_approved_by": str(r.share_approved_by) if r.share_approved_by else None,
-        "created_at": r.created_at.isoformat() if r.created_at else None,
-        "updated_at": r.updated_at.isoformat() if r.updated_at else None,
-    }
-
-
-def _serialize_dashboard(d: Any) -> dict[str, Any]:
-    return {
-        "id": str(d.id),
-        "name": d.name,
-        "description": d.description,
-        "layout": d.layout,
-        "refresh_interval_seconds": d.refresh_interval_seconds,
-        "is_shared": d.is_shared,
-        "share_approved": d.share_approved,
-        "share_approved_by": str(d.share_approved_by) if d.share_approved_by else None,
-        "created_by": str(d.created_by),
-        "created_at": d.created_at.isoformat() if d.created_at else None,
-        "updated_at": d.updated_at.isoformat() if d.updated_at else None,
     }
 
 
@@ -231,265 +164,85 @@ async def pipeline_history(
 
 
 # ---------------------------------------------------------------------------
-# Report Endpoints
+# Metabase Endpoints
 # ---------------------------------------------------------------------------
 
 
-@router.get("/reports")
-async def list_reports(
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> list[dict[str, Any]]:
-    user_id = uuid.UUID(current_user["user_id"])
-    reports = await BiReportService.list_reports(db=db, user_id=user_id, include_shared=True)
-    return [_serialize_report(r) for r in reports]
-
-
-@router.post("/reports", status_code=status.HTTP_201_CREATED)
-async def create_report(
-    body: ReportCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    report = await BiReportService.create_report(
-        name=body.name,
-        source_table=body.source_table,
-        chart_type=body.chart_type,
-        config=body.config,
-        user_id=uuid.UUID(current_user["user_id"]),
-        db=db,
-    )
-    return _serialize_report(report)
-
-
-@router.get("/reports/tables")
-async def available_tables(
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> list[str]:
-    return await BiReportService.list_available_tables(db)
-
-
-@router.get("/reports/{report_id}")
-async def get_report(
-    report_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    from app.etl.models import BiReport
-    from sqlalchemy import select
-
-    stmt = select(BiReport).where(BiReport.id == uuid.UUID(report_id))
-    result = await db.execute(stmt)
-    report = result.scalar_one_or_none()
-    if report is None:
-        raise HTTPException(status_code=404, detail="Report not found")
-    return _serialize_report(report)
-
-
-@router.put("/reports/{report_id}")
-async def update_report(
-    report_id: str,
-    body: ReportUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    updates = body.model_dump(exclude_none=True)
-    report = await BiReportService.update_report(uuid.UUID(report_id), updates, db)
-    if report is None:
-        raise HTTPException(status_code=404, detail="Report not found")
-    return _serialize_report(report)
-
-
-@router.delete("/reports/{report_id}")
-async def delete_report(
-    report_id: str,
-    db: AsyncSession = Depends(get_db),
+@router.get("/metabase/sso")
+async def metabase_sso(
+    return_to: str = "/",
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, str]:
-    success = await BiReportService.delete_report(uuid.UUID(report_id), db)
-    if not success:
-        raise HTTPException(status_code=404, detail="Report not found")
-    return {"status": "deleted"}
+    """Redirect user to Metabase with SSO login."""
+    url = await MetabaseService.generate_sso_url(current_user["user_id"], return_to)
+    return {"sso_url": url}
 
 
-@router.post("/reports/{report_id}/execute")
-async def execute_report(
-    report_id: str,
-    db: AsyncSession = Depends(get_db),
+@router.post("/metabase/sync-user")
+async def sync_metabase_user(
     current_user: dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    result = await BiReportService.execute_query(uuid.UUID(report_id), db)
+    """Sync current user to Metabase (create/update + group assignment)."""
+    result = await MetabaseService.sync_user(
+        ad_username=current_user.get("sub", ""),
+        display_name=current_user.get("display_name", current_user.get("sub", "")),
+        role=current_user.get("role", ""),
+    )
     return result
 
 
-@router.post("/reports/{report_id}/share")
-async def share_report(
-    report_id: str,
-    db: AsyncSession = Depends(get_db),
+@router.post("/metabase/sync-permissions")
+async def sync_metabase_permissions(
     current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    report = await BiReportService.share_report(uuid.UUID(report_id), db)
-    if report is None:
-        raise HTTPException(status_code=404, detail="Report not found")
-    return _serialize_report(report)
-
-
-@router.post("/reports/{report_id}/approve-share")
-async def approve_report_share(
-    report_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
+    """Sync all RBAC permissions to Metabase groups (admin only)."""
     role = current_user.get("role", "")
     if role not in ("big_data", "mis"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only big_data or mis roles can approve sharing",
+            detail="Only big_data or mis roles can sync permissions",
         )
-    report = await BiReportService.approve_share(
-        uuid.UUID(report_id),
-        uuid.UUID(current_user["user_id"]),
-        db,
-    )
-    if report is None:
-        raise HTTPException(status_code=404, detail="Report not found")
-    return _serialize_report(report)
-
-
-# ---------------------------------------------------------------------------
-# Dashboard Endpoints
-# ---------------------------------------------------------------------------
-
-
-@router.get("/dashboards")
-async def list_dashboards(
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> list[dict[str, Any]]:
-    user_id = uuid.UUID(current_user["user_id"])
-    dashboards = await DashboardService.list_dashboards(db=db, user_id=user_id, include_shared=True)
-    return [_serialize_dashboard(d) for d in dashboards]
-
-
-@router.post("/dashboards", status_code=status.HTTP_201_CREATED)
-async def create_dashboard(
-    body: DashboardCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    dashboard = await DashboardService.create_dashboard(
-        name=body.name,
-        description=body.description,
-        layout=body.layout,
-        refresh_interval_seconds=body.refresh_interval_seconds,
-        user_id=uuid.UUID(current_user["user_id"]),
-        db=db,
-    )
-    return _serialize_dashboard(dashboard)
-
-
-@router.get("/dashboards/{dashboard_id}")
-async def get_dashboard(
-    dashboard_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    result = await DashboardService.get_dashboard_with_data(uuid.UUID(dashboard_id), db)
-    if "error" in result:
-        raise HTTPException(status_code=404, detail=result["error"])
+    result = await MetabaseService.sync_permissions(db)
     return result
 
 
-@router.put("/dashboards/{dashboard_id}")
-async def update_dashboard(
-    dashboard_id: str,
-    body: DashboardUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    updates = body.model_dump(exclude_none=True)
-    dashboard = await DashboardService.update_dashboard(uuid.UUID(dashboard_id), updates, db)
-    if dashboard is None:
-        raise HTTPException(status_code=404, detail="Dashboard not found")
-    return _serialize_dashboard(dashboard)
-
-
-@router.delete("/dashboards/{dashboard_id}")
-async def delete_dashboard(
-    dashboard_id: str,
-    db: AsyncSession = Depends(get_db),
+@router.get("/metabase/embed/{resource_type}/{resource_id}")
+async def get_embed_url(
+    resource_type: str,
+    resource_id: int,
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, str]:
-    success = await DashboardService.delete_dashboard(uuid.UUID(dashboard_id), db)
-    if not success:
-        raise HTTPException(status_code=404, detail="Dashboard not found")
-    return {"status": "deleted"}
+    """Get signed embed URL for a Metabase question or dashboard."""
+    try:
+        url = await MetabaseService.get_embed_url(resource_type, resource_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"embed_url": url}
 
 
-@router.post("/dashboards/{dashboard_id}/share")
-async def share_dashboard(
-    dashboard_id: str,
-    db: AsyncSession = Depends(get_db),
+@router.get("/metabase/dashboards")
+async def list_metabase_dashboards(
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
-    dashboard = await DashboardService.share_dashboard(uuid.UUID(dashboard_id), db)
-    if dashboard is None:
-        raise HTTPException(status_code=404, detail="Dashboard not found")
-    return _serialize_dashboard(dashboard)
+    """List Metabase dashboards visible to user."""
+    try:
+        token = await MetabaseService.get_admin_token()
+        dashboards = await MetabaseService.list_dashboards(token)
+        return {"dashboards": dashboards}
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"Metabase error: {e}")
 
 
-@router.post("/dashboards/{dashboard_id}/approve-share")
-async def approve_dashboard_share(
-    dashboard_id: str,
-    db: AsyncSession = Depends(get_db),
+@router.get("/metabase/questions")
+async def list_metabase_questions(
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
-    role = current_user.get("role", "")
-    if role not in ("big_data", "mis"):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only big_data or mis roles can approve sharing",
-        )
-    dashboard = await DashboardService.approve_share(
-        uuid.UUID(dashboard_id),
-        uuid.UUID(current_user["user_id"]),
-        db,
-    )
-    if dashboard is None:
-        raise HTTPException(status_code=404, detail="Dashboard not found")
-    return _serialize_dashboard(dashboard)
-
-
-@router.get("/dashboards/{dashboard_id}/export/pdf")
-async def export_dashboard_pdf(
-    dashboard_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> Response:
-    pdf_bytes = await DashboardService.export_pdf(uuid.UUID(dashboard_id), db)
-    if not pdf_bytes:
-        raise HTTPException(status_code=404, detail="Dashboard not found")
-    return Response(
-        content=pdf_bytes,
-        media_type="text/html",
-        headers={"Content-Disposition": f"attachment; filename=dashboard_{dashboard_id}.html"},
-    )
-
-
-@router.post("/dashboards/{dashboard_id}/schedule-email")
-async def schedule_dashboard_email(
-    dashboard_id: str,
-    body: EmailSchedule,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    result = await DashboardService.schedule_email(
-        uuid.UUID(dashboard_id),
-        body.cron,
-        body.recipients,
-        db,
-    )
-    if "error" in result:
-        raise HTTPException(status_code=404, detail=result["error"])
-    return result
+    """List Metabase saved questions visible to user."""
+    try:
+        token = await MetabaseService.get_admin_token()
+        questions = await MetabaseService.list_questions(token)
+        return {"questions": questions}
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"Metabase error: {e}")

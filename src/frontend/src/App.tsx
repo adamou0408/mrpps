@@ -15,10 +15,9 @@ import QualityDashboard from './pages/dashboards/QualityDashboard';
 import SyncDashboard from './pages/dashboards/SyncDashboard';
 import SyncConfigList from './pages/sync/SyncConfigList';
 import PipelineList from './pages/etl/PipelineList';
-import ReportList from './pages/bi/ReportList';
-import ReportBuilder from './pages/bi/ReportBuilder';
-import DashboardList from './pages/bi/DashboardList';
-import DashboardBuilder from './pages/bi/DashboardBuilder';
+import MetabaseDashboards from './pages/bi/MetabaseDashboards';
+import MetabaseQuestions from './pages/bi/MetabaseQuestions';
+import MetabaseEmbed from './pages/bi/MetabaseEmbed';
 
 const App: React.FC = () => {
   return (

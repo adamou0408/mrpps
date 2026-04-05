@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # ---- Encryption (Fernet) for stored DB passwords --------------------
     ENCRYPTION_KEY: str = ""
 
+    # ---- Metabase -------------------------------------------------------
+    METABASE_URL: str = "http://metabase:3000"
+    METABASE_ADMIN_EMAIL: str = "admin@mrp-platform.local"
+    METABASE_ADMIN_PASSWORD: str = "metabase-admin-password"
+    METABASE_EMBEDDING_SECRET: str = ""  # Set from Metabase admin
+    METABASE_JWT_SECRET: str = ""  # For SSO
+
     # ---- General --------------------------------------------------------
     APP_NAME: str = "MRP Multi-DB Connector"
     DEBUG: bool = False

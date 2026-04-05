@@ -356,81 +356,30 @@ function createMockInterceptor(instance: AxiosInstance) {
       return config;
     }
 
-    // ETL Reports
-    if (url.match(/\/etl\/reports\/tables/)) {
-      config.adapter = () => mockResponse(['inventory_records', 'mrp_results', 'demand_records', 'test_results', 'product_combos']);
+    // Metabase
+    if (url.match(/\/etl\/metabase\/sso/)) {
+      config.adapter = () => mockResponse({ sso_url: 'http://localhost:3001/auth/sso?jwt=demo-token&return_to=/' });
       return config;
     }
-    if (url.match(/\/etl\/reports\/[^/]+\/execute/) && method === 'POST') {
-      config.adapter = () => mockResponse({
-        columns: ['product_model', 'quantity'],
-        data: [
-          { product_model: 'PS5021+YMTC 1TB', quantity: 15200 },
-          { product_model: 'PS5021+Kioxia 512G', quantity: 8700 },
-          { product_model: 'PS5026+SK 1TB', quantity: 4200 },
-          { product_model: 'PS5026+YMTC 1TB', quantity: 2100 },
-        ],
-        row_count: 4,
-        sql_preview: 'SELECT "product_model", SUM("quantity") AS "quantity" FROM "inventory_records" GROUP BY "product_model" LIMIT 1000',
-      });
-      return config;
-    }
-    if (url.match(/\/etl\/reports\/[^/]+\/share/) && method === 'POST') {
-      config.adapter = () => mockResponse({ status: 'shared' });
-      return config;
-    }
-    if (url.match(/\/etl\/reports\/[^/]+\/approve-share/) && method === 'POST') {
-      config.adapter = () => mockResponse({ status: 'approved' });
-      return config;
-    }
-    if (url.match(/\/etl\/reports\/?$/) && method === 'GET') {
+    if (url.match(/\/etl\/metabase\/dashboards/)) {
       config.adapter = () => mockResponse([
-        { id: 'rpt-001', name: '庫存分佈圖', source_table: 'inventory_records', chart_type: 'bar', config: { x_axis: 'warehouse', y_axis: 'quantity', aggregation: 'SUM' }, is_shared: true, share_approved: true, created_by: 'demo-001', created_at: '2026-03-28T10:00:00Z', updated_at: '2026-04-03T15:00:00Z' },
-        { id: 'rpt-002', name: '良率趨勢', source_table: 'test_results', chart_type: 'line', config: { x_axis: 'test_date', y_axis: 'yield_rate', aggregation: 'AVG' }, is_shared: false, share_approved: false, created_by: 'demo-001', created_at: '2026-03-30T09:00:00Z', updated_at: '2026-04-02T11:00:00Z' },
-        { id: 'rpt-003', name: '產品組合佔比', source_table: 'product_combos', chart_type: 'pie', config: { x_axis: 'controller_model', y_axis: 'target_ratio', aggregation: 'SUM' }, is_shared: true, share_approved: false, created_by: 'demo-001', created_at: '2026-04-01T08:00:00Z', updated_at: '2026-04-01T08:00:00Z' },
-        { id: 'rpt-004', name: 'MRP 需求明細', source_table: 'mrp_results', chart_type: 'table', config: { x_axis: 'part_no', y_axis: 'net_requirement' }, is_shared: false, share_approved: false, created_by: 'demo-001', created_at: '2026-04-02T14:00:00Z', updated_at: '2026-04-02T14:00:00Z' },
+        { id: 1, name: '生產總覽儀表板', description: '即時生產與庫存狀態', collection: { name: '製造部' } },
+        { id: 2, name: '品質監控面板', description: '良率與測試結果追蹤', collection: { name: '品質部' } },
+        { id: 3, name: '銷售分析', description: '產品組合銷售趨勢', collection: { name: '市場部' } },
       ]);
       return config;
     }
-    if (url.match(/\/etl\/reports\/?$/) && method === 'POST') {
-      const body = config.data ? JSON.parse(config.data as string) : {};
-      config.adapter = () => mockResponse({ id: `rpt-${Date.now()}`, ...body, is_shared: false, share_approved: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
-      return config;
-    }
-
-    // ETL Dashboards
-    if (url.match(/\/etl\/dashboards\/[^/]+\/export\/pdf/)) {
-      config.adapter = () => mockResponse('<html><body><h1>Dashboard PDF Export</h1></body></html>');
-      return config;
-    }
-    if (url.match(/\/etl\/dashboards\/[^/]+\/schedule-email/) && method === 'POST') {
-      config.adapter = () => mockResponse({ status: 'scheduled' });
-      return config;
-    }
-    if (url.match(/\/etl\/dashboards\/[^/]+\/share/) && method === 'POST') {
-      config.adapter = () => mockResponse({ status: 'shared' });
-      return config;
-    }
-    if (url.match(/\/etl\/dashboards\/[^/]+/) && method === 'GET') {
-      config.adapter = () => mockResponse({
-        id: 'dash-001', name: '生產總覽儀表板', description: '即時生產與庫存狀態', layout: [
-          { report_id: 'rpt-001', x: 0, y: 0, w: 6, h: 4 },
-          { report_id: 'rpt-002', x: 6, y: 0, w: 6, h: 4 },
-        ], refresh_interval_seconds: 300, is_shared: true, share_approved: true,
-        reports_data: [],
-      });
-      return config;
-    }
-    if (url.match(/\/etl\/dashboards\/?$/) && method === 'GET') {
+    if (url.match(/\/etl\/metabase\/questions/)) {
       config.adapter = () => mockResponse([
-        { id: 'dash-001', name: '生產總覽儀表板', description: '即時生產與庫存狀態', layout: [{ report_id: 'rpt-001', x: 0, y: 0, w: 6, h: 4 }, { report_id: 'rpt-002', x: 6, y: 0, w: 6, h: 4 }], refresh_interval_seconds: 300, is_shared: true, share_approved: true, created_by: 'demo-001', created_at: '2026-04-01T10:00:00Z', updated_at: '2026-04-04T06:00:00Z' },
-        { id: 'dash-002', name: '品質監控面板', description: '良率與測試結果追蹤', layout: [{ report_id: 'rpt-002', x: 0, y: 0, w: 12, h: 5 }, { report_id: 'rpt-003', x: 0, y: 5, w: 6, h: 4 }], refresh_interval_seconds: 60, is_shared: false, share_approved: false, created_by: 'demo-001', created_at: '2026-04-02T14:00:00Z', updated_at: '2026-04-03T09:00:00Z' },
+        { id: 1, name: '本週庫存總覽', collection: { name: '製造部' }, creator: { common_name: 'Admin' }, updated_at: '2026-04-04T10:00:00Z' },
+        { id: 2, name: '月度良率趨勢', collection: { name: '品質部' }, creator: { common_name: 'Admin' }, updated_at: '2026-04-03T08:00:00Z' },
+        { id: 3, name: 'Flash 價格趨勢', collection: { name: '市場部' }, creator: { common_name: 'Admin' }, updated_at: '2026-04-02T15:00:00Z' },
+        { id: 4, name: '主力組合銷售比較', collection: { name: '市場部' }, creator: { common_name: 'Admin' }, updated_at: '2026-04-01T11:00:00Z' },
       ]);
       return config;
     }
-    if (url.match(/\/etl\/dashboards\/?$/) && method === 'POST') {
-      const body = config.data ? JSON.parse(config.data as string) : {};
-      config.adapter = () => mockResponse({ id: `dash-${Date.now()}`, ...body, is_shared: false, share_approved: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+    if (url.match(/\/etl\/metabase\/embed/)) {
+      config.adapter = () => mockResponse({ embed_url: 'http://localhost:3001/embed/dashboard/1#bordered=true&titled=true' });
       return config;
     }
 
