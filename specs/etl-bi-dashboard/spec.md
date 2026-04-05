@@ -1,22 +1,28 @@
-# ETL 排程 + BI 報表 + 自訂 Dashboard
+# ETL 排程 + BI 報表 + 自訂 Dashboard（Metabase 整合）
 
-## 狀態：`approved`
+## 狀態：`in-progress`
 
 ## 來源追溯
 - 原始需求：[intake/raw/2026-04-04-sync-config-ui-and-etl-bi-dashboard.md](../../intake/raw/2026-04-04-sync-config-ui-and-etl-bi-dashboard.md)（需求二）
+- **變更需求**：[intake/raw/2026-04-05-replace-bi-with-metabase.md](../../intake/raw/2026-04-05-replace-bi-with-metabase.md)
 - 提出者：大數據部門
-- 提出日期：2026-04-04
+- 提出日期：2026-04-04（原始）/ 2026-04-05（變更）
 
 ## 需求摘要
-使用者希望能自助式地建立 ETL 排程、拉出報表、組成自訂 Dashboard。核心功能是三層架構：
-1. **ETL 層**：使用者在網頁上設定資料抽取 → 轉換 → 載入的排程
-2. **BI 報表層**：使用者拖拉製作 chart 和 table
-3. **Dashboard 層**：多個 chart/table 組合成 dashboard，可儲存、命名、分享
+~~使用者希望能自助式地建立 ETL 排程、拉出報表、組成自訂 Dashboard。~~
+
+**[2026-04-05 變更]** BI 報表和 Dashboard 功能改為整合 Metabase（開源 BI 工具），取代自建的報表和儀表板功能。ETL Pipeline 功能保留。核心架構變為：
+1. **ETL 層**（保留）：使用者在網頁上設定資料抽取 → 轉換 → 載入的排程
+2. **BI 報表層**（Metabase 取代）：使用 Metabase 內建的圖表製作功能
+3. **Dashboard 層**（Metabase 取代）：使用 Metabase 內建的 Dashboard 功能
+4. **整合層**（新增）：SSO 單一登入 + RBAC 權限同步到 Metabase
 
 ## 已確認的設計決策
 - 利用現有的 Connector Manager（DB 連線）和 Sync Engine（資料同步）
 - ETL 排程用 Celery 執行，跟現有 batch sync 共用基礎設施
-- BI 功能用前端 ECharts 渲染，後端提供資料查詢 API
+- **[2026-04-05 變更]** ~~BI 功能用前端 ECharts 渲染，後端提供資料查詢 API~~ → 改用 Metabase
+- **Metabase 整合方式**：Docker container + JWT SSO + RBAC→Groups 同步 + iframe 嵌入
+- **Metabase 資料來源**：只連接 platform DB（同步副本），不直接連 Tiptop
 
 ## 使用者故事
 
