@@ -33,13 +33,14 @@ const AirbyteStatus: React.FC = () => {
     queryKey: ['airbyte-health'],
     queryFn: getAirbyteHealth,
     refetchInterval: 30000,
+    retry: 1,
   });
 
   const { data: connections = [], isLoading: connLoading } = useQuery({
     queryKey: ['airbyte-connections'],
     queryFn: listAirbyteConnections,
     refetchInterval: 30000,
-    enabled: !!health && !healthError,
+    retry: 1,
   });
 
   const syncMutation = useMutation({

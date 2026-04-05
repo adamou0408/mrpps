@@ -361,7 +361,7 @@ function createMockInterceptor(instance: AxiosInstance) {
       config.adapter = () => mockResponse({ status: 'ok', version: '0.63.0' });
       return config;
     }
-    if (url.match(/\/etl\/airbyte\/connections$/) && method === 'GET') {
+    if (url.match(/\/etl\/airbyte\/connections\/?$/) && method === 'GET') {
       config.adapter = () => mockResponse([
         { connectionId: 'conn-001', name: 'Tiptop Oracle → Pigsty', source: { name: 'Tiptop', sourceName: 'Oracle' }, destination: { name: 'Pigsty', destinationName: 'PostgreSQL' }, status: 'active', schedule: { units: 1, timeUnit: 'hours' } },
         { connectionId: 'conn-002', name: 'Test DB → Pigsty', source: { name: 'Test Results', sourceName: 'PostgreSQL' }, destination: { name: 'Pigsty', destinationName: 'PostgreSQL' }, status: 'active', schedule: { units: 15, timeUnit: 'minutes' } },
