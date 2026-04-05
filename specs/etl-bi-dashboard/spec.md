@@ -1,6 +1,6 @@
 # ETL 排程 + BI 報表 + 自訂 Dashboard（Metabase 整合）
 
-## 狀態：`in-progress`
+## 狀態：`done`
 
 ## 來源追溯
 - 原始需求：[intake/raw/2026-04-04-sync-config-ui-and-etl-bi-dashboard.md](../../intake/raw/2026-04-04-sync-config-ui-and-etl-bi-dashboard.md)（需求二）

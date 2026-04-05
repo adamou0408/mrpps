@@ -1,6 +1,6 @@
 # Schema Contract — 結構契約驗證機制
 
-## 狀態：`approved`
+## 狀態：`done`
 
 ## 來源追溯
 - 原始需求：[intake/raw/2026-04-05-schema-contract-validation.md](../../intake/raw/2026-04-05-schema-contract-validation.md)
