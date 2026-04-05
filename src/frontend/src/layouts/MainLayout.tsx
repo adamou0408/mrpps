@@ -19,9 +19,11 @@ import {
   SwapOutlined,
   CodeOutlined,
   FundOutlined,
+  SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import SchemaAlertBanner from '../components/SchemaAlertBanner';
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
@@ -47,6 +49,7 @@ const MainLayout: React.FC = () => {
         { key: '/connections', icon: <DatabaseOutlined />, label: 'DB 連線' },
         { key: '/schema', icon: <TableOutlined />, label: 'Schema 探索' },
         { key: '/sync/config', icon: <SyncOutlined />, label: '同步設定' },
+        { key: '/schema/contract', icon: <SafetyCertificateOutlined />, label: '結構驗證' },
       ],
     },
     {
@@ -105,6 +108,7 @@ const MainLayout: React.FC = () => {
   const getSelectedKey = () => {
     const path = location.pathname;
     if (path.startsWith('/connections')) return '/connections';
+    if (path.startsWith('/schema/contract')) return '/schema/contract';
     if (path.startsWith('/schema')) return '/schema';
     if (path.startsWith('/combos')) return '/combos';
     if (path.startsWith('/inventory')) return '/inventory';
@@ -199,6 +203,7 @@ const MainLayout: React.FC = () => {
             overflow: 'auto',
           }}
         >
+          <SchemaAlertBanner />
           <Outlet />
         </Content>
       </Layout>

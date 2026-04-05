@@ -435,6 +435,49 @@ function createMockInterceptor(instance: AxiosInstance) {
       return config;
     }
 
+    // Schema Contract
+    if (url.match(/\/schema-contract\/alerts/)) {
+      config.adapter = () => mockResponse([
+        { id: 'alert-1', registry_id: 'reg-001', table_name: 'ina_file', validation_time: '2026-04-05T08:00:00Z', status: 'failed',
+          diffs: [
+            { column: 'ina_qty_oh', change_type: 'type_changed', old_value: 'NUMBER(16,4)', new_value: 'VARCHAR2(20)', severity: 'critical' },
+            { column: 'ina_warehouse_new', change_type: 'added', old_value: 'missing', new_value: 'existed', severity: 'warning' },
+          ], action_taken: 'sync_paused', intake_file: 'intake/raw/2026-04-05-auto-schema-change-ina_file.md' },
+      ]);
+      return config;
+    }
+    if (url.match(/\/schema-contract\/registry$/) && method === 'GET') {
+      config.adapter = () => mockResponse([
+        { id: 'reg-001', table_name: 'ina_file', source_type: 'table', columns: [
+          { name: 'ina_part_no', data_type: 'VARCHAR2(40)', nullable: false },
+          { name: 'ina_qty_oh', data_type: 'NUMBER(16,4)', nullable: true },
+          { name: 'ina_warehouse', data_type: 'VARCHAR2(10)', nullable: false },
+        ], registered_at: '2026-04-01T10:00:00Z', updated_at: '2026-04-05T08:00:00Z', is_active: true, last_validation_status: 'failed' },
+        { id: 'reg-002', table_name: 'oca_file', source_type: 'table', columns: [
+          { name: 'oca_order_no', data_type: 'VARCHAR2(20)', nullable: false },
+          { name: 'oca_qty', data_type: 'NUMBER(16,4)', nullable: true },
+        ], registered_at: '2026-04-01T10:00:00Z', updated_at: '2026-04-04T06:00:00Z', is_active: true, last_validation_status: 'passed' },
+        { id: 'reg-003', table_name: 'get_bom_explosion', source_type: 'function', columns: [
+          { name: 'part_no', data_type: 'VARCHAR2(40)', nullable: false },
+          { name: 'qty', data_type: 'NUMBER', nullable: true },
+          { name: 'level', data_type: 'NUMBER', nullable: false },
+        ], registered_at: '2026-04-02T14:00:00Z', updated_at: '2026-04-04T06:00:00Z', is_active: true, last_validation_status: 'passed' },
+      ]);
+      return config;
+    }
+    if (url.match(/\/schema-contract\/validation-history/)) {
+      config.adapter = () => mockResponse([
+        { id: 'vlog-1', registry_id: 'reg-001', validation_time: '2026-04-05T08:00:00Z', status: 'failed', diffs: [{ column: 'ina_qty_oh', change_type: 'type_changed', old_value: 'NUMBER(16,4)', new_value: 'VARCHAR2(20)', severity: 'critical' }], action_taken: 'sync_paused' },
+        { id: 'vlog-2', registry_id: 'reg-002', validation_time: '2026-04-05T06:00:00Z', status: 'passed', diffs: [], action_taken: 'none' },
+        { id: 'vlog-3', registry_id: 'reg-001', validation_time: '2026-04-04T08:00:00Z', status: 'passed', diffs: [], action_taken: 'none' },
+      ]);
+      return config;
+    }
+    if (url.match(/\/schema-contract\/registry\/[^/]+\/accept-changes/) && method === 'POST') {
+      config.adapter = () => mockResponse({ message: 'Schema updated, sync resumed' });
+      return config;
+    }
+
     // Default fallback for unhandled routes
     config.adapter = () => mockResponse([]);
     return config;

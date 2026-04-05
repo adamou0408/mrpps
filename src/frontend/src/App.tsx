@@ -20,6 +20,7 @@ import PythonParserEditor from './pages/etl/PythonParserEditor';
 import MetabaseDashboards from './pages/bi/MetabaseDashboards';
 import MetabaseQuestions from './pages/bi/MetabaseQuestions';
 import MetabaseEmbed from './pages/bi/MetabaseEmbed';
+import SchemaContractDashboard from './pages/schema/SchemaContractDashboard';
 
 const App: React.FC = () => {
   return (
@@ -37,6 +38,7 @@ const App: React.FC = () => {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="connections" element={<ConnectionList />} />
         <Route path="schema" element={<SchemaExplorer />} />
+        <Route path="schema/contract" element={<SchemaContractDashboard />} />
         <Route path="combos" element={<ComboList />} />
         <Route path="inventory" element={<InventorySearch />} />
         <Route path="mrp" element={<MrpOverview />} />
