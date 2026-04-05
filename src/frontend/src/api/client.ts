@@ -70,8 +70,8 @@ const MOCK_INVENTORY = [
 ];
 
 const MOCK_SHORTAGES = [
-  { part_number: 'YMTC-X3-9070', part_name: 'YMTC 232L QLC NAND 1TB', net_requirement: 35000, current_stock: 82000, demand: 120000, action_message: 'New PO needed — lead time 30 days' },
-  { part_number: 'DRAM-DDR5-8G', part_name: 'DDR5 8GB Cache DRAM', net_requirement: 12000, current_stock: 5000, demand: 18000, action_message: 'Expedite — critical shortage' },
+  { part_number: 'YMTC-X3-9070', part_name: 'YMTC 232L QLC NAND 1TB', required_qty: 120000, available_qty: 82000, net_requirement: 35000, severity: 'warning' as const, due_date: '2026-04-15' },
+  { part_number: 'DRAM-DDR5-8G', part_name: 'DDR5 8GB Cache DRAM', required_qty: 18000, available_qty: 5000, net_requirement: 12000, severity: 'critical' as const, due_date: '2026-04-10' },
 ];
 
 const MOCK_PM_KPIS = {
@@ -238,31 +238,54 @@ function createMockInterceptor(instance: AxiosInstance) {
     }
 
     // MRP
+    if (url.match(/\/mrp\/run/) && method === 'POST') {
+      config.adapter = () => mockResponse({
+        run_id: 'run-demo-001',
+        status: 'completed',
+        shortages: MOCK_SHORTAGES,
+        summary: { total_parts: 45, shortage_count: 2, run_date: '2026-04-05' },
+      }, 1500);
+      return config;
+    }
     if (url.match(/\/mrp\/shortages/)) {
       config.adapter = () => mockResponse(MOCK_SHORTAGES);
       return config;
     }
     if (url.match(/\/mrp\/bom\/[^/]+\/expand/)) {
       config.adapter = () => mockResponse([
-        { part_number: 'PS5021-E21', part_name: 'Controller', total_quantity: 1, level: 0, lead_time_days: 45 },
-        { part_number: 'YMTC-X3-9070', part_name: 'NAND Flash 1TB', total_quantity: 4, level: 1, lead_time_days: 30 },
-        { part_number: 'DRAM-DDR5-8G', part_name: 'DDR5 Cache DRAM', total_quantity: 1, level: 1, lead_time_days: 21 },
-        { part_number: 'PCB-2280-M2', part_name: 'M.2 2280 PCB', total_quantity: 1, level: 1, lead_time_days: 14 },
-        { part_number: 'CAP-0402-100N', part_name: 'MLCC Capacitor 100nF', total_quantity: 48, level: 2, lead_time_days: 7 },
+        { part_number: 'PS5021-E21', part_name: 'Controller', quantity: 1, level: 0, children: [
+          { part_number: 'YMTC-X3-9070', part_name: 'NAND Flash 1TB', quantity: 4, level: 1 },
+          { part_number: 'DRAM-DDR5-8G', part_name: 'DDR5 Cache DRAM', quantity: 1, level: 1 },
+          { part_number: 'PCB-2280-M2', part_name: 'M.2 2280 PCB', quantity: 1, level: 1, children: [
+            { part_number: 'CAP-0402-100N', part_name: 'MLCC Capacitor 100nF', quantity: 48, level: 2 },
+          ]},
+        ]},
       ]);
+      return config;
+    }
+    if (url.match(/\/mrp\/mps\/generate/) && method === 'POST') {
+      config.adapter = () => mockResponse({ message: 'MPS generated successfully' }, 1000);
       return config;
     }
     if (url.match(/\/mrp\/mps/) && method === 'GET') {
       config.adapter = () => mockResponse([
-        { id: 'mps-1', product_model: 'PS5021+YMTC 1TB', period_start: '2026-04-07', period_end: '2026-04-13', planned_quantity: 12000, confirmed_quantity: 10000, status: 'confirmed' },
-        { id: 'mps-2', product_model: 'PS5021+Kioxia 512G', period_start: '2026-04-07', period_end: '2026-04-13', planned_quantity: 8000, confirmed_quantity: 0, status: 'planned' },
-        { id: 'mps-3', product_model: 'PS5026+SK 1TB', period_start: '2026-04-07', period_end: '2026-04-13', planned_quantity: 6000, confirmed_quantity: 6000, status: 'in_progress' },
+        { id: 'mps-1', product_model: 'PS5021+YMTC 1TB', period: '2026-04-07 ~ 04-13', planned_qty: 12000, confirmed_qty: 10000, combo: 'PS5021-E21 / YMTC-X3-9070', status: 'confirmed' },
+        { id: 'mps-2', product_model: 'PS5021+Kioxia 512G', period: '2026-04-07 ~ 04-13', planned_qty: 8000, confirmed_qty: 0, combo: 'PS5021-E21 / KIOXIA-BICS6-512', status: 'planned' },
+        { id: 'mps-3', product_model: 'PS5026+SK 1TB', period: '2026-04-07 ~ 04-13', planned_qty: 6000, confirmed_qty: 6000, combo: 'PS5026-E26 / SK-176L-1T', status: 'in_progress' },
       ]);
+      return config;
+    }
+    if (url.match(/\/mrp\/crp\/run/) && method === 'POST') {
+      config.adapter = () => mockResponse({ bottlenecks: [
+        { work_center: 'SMT Line 2', utilization: 97.2, capacity: 15000, load: 14580, status: 'overloaded' },
+        { work_center: 'SMT Line 1', utilization: 78.5, capacity: 15000, load: 11775, status: 'normal' },
+        { work_center: 'Testing Bay A', utilization: 88.1, capacity: 20000, load: 17620, status: 'warning' },
+      ]}, 1000);
       return config;
     }
     if (url.match(/\/mrp\/crp\/bottlenecks/)) {
       config.adapter = () => mockResponse([
-        { work_center: 'SMT Line 2', utilization_pct: 97.2, required_capacity: 14580, available_capacity: 15000, is_bottleneck: true },
+        { work_center: 'SMT Line 2', utilization: 97.2, capacity: 15000, load: 14580, status: 'overloaded' },
       ]);
       return config;
     }
@@ -348,6 +371,10 @@ function createMockInterceptor(instance: AxiosInstance) {
     }
     if (url.match(/\/etl\/airbyte\/connections\/[^/]+\/sync/) && method === 'POST') {
       config.adapter = () => mockResponse({ jobId: 'job-123', status: 'running' });
+      return config;
+    }
+    if (url.match(/\/etl\/airbyte\/connections\/[^/]+\/status/)) {
+      config.adapter = () => mockResponse({ status: 'succeeded', lastSyncAt: '2026-04-05T08:00:00Z', recordsSynced: 15280 });
       return config;
     }
 
