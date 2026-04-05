@@ -53,6 +53,7 @@ def create_app() -> FastAPI:
     _include_router(application, "app.api.mrp", prefix="/api/mrp", tags=["mrp"])
     _include_router(application, "app.api.dashboards", prefix="/api/dashboards", tags=["dashboards"])
     _include_router(application, "app.api.etl", prefix="/api/etl", tags=["etl"])
+    _include_router(application, "app.api.schema_contract", prefix="/api/schema-contract", tags=["schema-contract"])
 
     @application.get("/health", tags=["ops"])
     async def health_check() -> dict[str, str]:

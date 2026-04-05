@@ -22,6 +22,7 @@ import app.core.models  # noqa: F401
 import app.mrp.models  # noqa: F401
 import app.etl.models  # noqa: F401
 import app.dashboards.quality_dashboard  # noqa: F401
+import app.schema_contract.models  # noqa: F401
 
 from app.main import app
 
