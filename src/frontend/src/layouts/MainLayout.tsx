@@ -16,7 +16,8 @@ import {
   ExperimentOutlined,
   SyncOutlined,
   BarChartOutlined,
-  BuildOutlined,
+  SwapOutlined,
+  CodeOutlined,
   FundOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -81,7 +82,8 @@ const MainLayout: React.FC = () => {
       icon: <BarChartOutlined />,
       label: '資料分析',
       children: [
-        { key: '/etl/pipelines', icon: <BuildOutlined />, label: 'ETL Pipeline' },
+        { key: '/etl/airbyte', icon: <SwapOutlined />, label: 'Airbyte 同步' },
+        { key: '/etl/parsers', icon: <CodeOutlined />, label: 'Python 排程' },
         { key: '/bi/dashboards', icon: <FundOutlined />, label: 'Metabase 儀表板' },
         { key: '/bi/questions', icon: <BarChartOutlined />, label: 'Metabase 報表' },
       ],
@@ -112,7 +114,8 @@ const MainLayout: React.FC = () => {
     if (path.startsWith('/dashboards/pm')) return '/dashboards/pm';
     if (path.startsWith('/dashboards/quality')) return '/dashboards/quality';
     if (path.startsWith('/dashboards/sync')) return '/dashboards/sync';
-    if (path.startsWith('/etl/pipelines')) return '/etl/pipelines';
+    if (path.startsWith('/etl/airbyte')) return '/etl/airbyte';
+    if (path.startsWith('/etl/parsers')) return '/etl/parsers';
     if (path.startsWith('/bi/questions')) return '/bi/questions';
     if (path.startsWith('/bi/embed')) return '/bi/dashboards';
     if (path.startsWith('/bi/dashboards')) return '/bi/dashboards';

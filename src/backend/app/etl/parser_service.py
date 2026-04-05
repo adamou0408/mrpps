@@ -129,10 +129,21 @@ class PythonParserService:
         wrapper = f'''import sys, os
 sys.path.insert(0, os.getcwd())
 
-# Pre-injected variables
-from sqlalchemy import create_engine
+# Pre-injected variables (lazy – engine created on first use)
 db_url = "{pigsty_url}"
-db_engine = create_engine(db_url)
+
+def _make_engine():
+    from sqlalchemy import create_engine
+    return create_engine(db_url)
+
+class _LazyEngine:
+    _instance = None
+    def __getattr__(self, name):
+        if _LazyEngine._instance is None:
+            _LazyEngine._instance = _make_engine()
+        return getattr(_LazyEngine._instance, name)
+
+db_engine = _LazyEngine()
 
 import logging
 logger = logging.getLogger("python_parser")
@@ -156,7 +167,7 @@ ALLOWED_MODULES = {{"pandas", "numpy", "sqlalchemy", "psycopg2", "datetime", "js
                 capture_output=True,
                 text=True,
                 timeout=parser.timeout_seconds,
-                env={**os.environ, "PYTHONPATH": ""},
+                env=os.environ.copy(),
             )
             duration_ms = int((time.time() - start) * 1000)
             status_str = "success" if proc_result.returncode == 0 else "failed"

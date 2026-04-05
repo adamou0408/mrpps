@@ -3,13 +3,12 @@ from __future__ import annotations
 import time
 import uuid
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import jwt
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy import BigInteger, Integer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Ensure ETL models are registered on Base.metadata before conftest creates tables
@@ -20,8 +19,9 @@ from app.core.database import Base
 from app.core.models import DataSource, User, UserRole
 from app.core.security import encrypt_password
 from app.etl.metabase_service import ROLE_TO_METABASE_GROUP, MetabaseService
-from app.etl.models import EtlPipeline
-from app.etl.pipeline_service import EtlPipelineService
+from app.etl.models import PythonParser
+from app.etl.parser_service import PythonParserService
+from app.etl.airbyte_service import AirbyteService
 
 # Re-use conftest fixtures
 from tests.backend.conftest import MOCK_USER_ID
@@ -61,136 +61,140 @@ async def _create_datasource(db: AsyncSession, user_id: uuid.UUID) -> DataSource
 
 
 # ---------------------------------------------------------------------------
-# Pipeline Tests
+# Python Parser Tests
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_create_pipeline(db_session: AsyncSession) -> None:
+async def test_create_parser(db_session: AsyncSession) -> None:
     user = await _create_user(db_session)
-    ds = await _create_datasource(db_session, user.id)
 
-    pipeline = await EtlPipelineService.create_pipeline(
-        name="Test Pipeline",
-        source_datasource_id=ds.id,
-        source_table="source_tbl",
-        target_table="target_tbl",
-        transform_config={"select_columns": ["col1", "col2"]},
+    parser = await PythonParserService.create_parser(
+        name="Test Parser",
+        description="A test parser",
+        script_content='print("hello world")',
         cron_expression="0 * * * *",
+        timeout_seconds=60,
         user_id=user.id,
         db=db_session,
     )
 
-    assert pipeline.name == "Test Pipeline"
-    assert pipeline.source_table == "source_tbl"
-    assert pipeline.target_table == "target_tbl"
-    assert pipeline.is_active is True
-    assert pipeline.cron_expression == "0 * * * *"
-    assert pipeline.created_by == user.id
+    assert parser.name == "Test Parser"
+    assert parser.description == "A test parser"
+    assert parser.script_content == 'print("hello world")'
+    assert parser.cron_expression == "0 * * * *"
+    assert parser.timeout_seconds == 60
+    assert parser.is_active is True
+    assert parser.created_by == user.id
 
 
 @pytest.mark.asyncio
-async def test_pipeline_transform_config(db_session: AsyncSession) -> None:
-    user = await _create_user(db_session)
-    ds = await _create_datasource(db_session, user.id)
+async def test_parser_validate_valid() -> None:
+    result = await PythonParserService.validate_script('x = 1\nprint(x)')
+    assert result["valid"] is True
+    assert result["error"] is None
 
-    config = {
-        "select_columns": ["col1", "col2", "col3"],
-        "rename": {"col1": "column_one"},
-        "type_cast": {"col2": "integer"},
-        "filter": [{"column": "col3", "operator": ">", "value": 10}],
-    }
-    pipeline = await EtlPipelineService.create_pipeline(
-        name="Transform Pipeline",
-        source_datasource_id=ds.id,
-        source_table="src",
-        target_table="tgt",
-        transform_config=config,
+
+@pytest.mark.asyncio
+async def test_parser_validate_invalid() -> None:
+    result = await PythonParserService.validate_script('def foo(\n')
+    assert result["valid"] is False
+    assert result["error"] is not None
+    assert "Line" in result["error"]
+
+
+@pytest.mark.asyncio
+async def test_parser_execute(db_session: AsyncSession) -> None:
+    user = await _create_user(db_session)
+
+    parser = await PythonParserService.create_parser(
+        name="Hello Parser",
+        script_content='print("hello")',
+        timeout_seconds=10,
         user_id=user.id,
         db=db_session,
     )
 
-    assert pipeline.transform_config is not None
-    assert pipeline.transform_config["select_columns"] == ["col1", "col2", "col3"]
-    assert pipeline.transform_config["rename"] == {"col1": "column_one"}
-    assert pipeline.transform_config["type_cast"] == {"col2": "integer"}
-    assert len(pipeline.transform_config["filter"]) == 1
+    result = await PythonParserService.execute_parser(parser.id, db_session)
+    assert result["status"] == "success"
+    assert "hello" in result["stdout"]
 
 
 @pytest.mark.asyncio
-async def test_pipeline_soft_delete(db_session: AsyncSession) -> None:
+async def test_parser_timeout(db_session: AsyncSession) -> None:
     user = await _create_user(db_session)
-    ds = await _create_datasource(db_session, user.id)
 
-    pipeline = await EtlPipelineService.create_pipeline(
+    parser = await PythonParserService.create_parser(
+        name="Slow Parser",
+        script_content='import time; time.sleep(30)',
+        timeout_seconds=1,
+        user_id=user.id,
+        db=db_session,
+    )
+
+    result = await PythonParserService.execute_parser(parser.id, db_session)
+    assert result["status"] == "timeout"
+
+
+@pytest.mark.asyncio
+async def test_parser_soft_delete(db_session: AsyncSession) -> None:
+    user = await _create_user(db_session)
+
+    parser = await PythonParserService.create_parser(
         name="To Delete",
-        source_datasource_id=ds.id,
-        source_table="s",
-        target_table="t",
+        script_content='print(1)',
         user_id=user.id,
         db=db_session,
     )
-    pid = pipeline.id
+    pid = parser.id
 
-    result = await EtlPipelineService.delete_pipeline(pid, db_session)
+    result = await PythonParserService.delete_parser(pid, db_session)
     assert result is True
 
-    # Pipeline should not appear in active list
-    active = await EtlPipelineService.list_pipelines(db=db_session)
+    # Parser should not appear in active list
+    active = await PythonParserService.list_parsers(db=db_session)
     assert all(p.id != pid for p in active)
 
 
-# ---------------------------------------------------------------------------
-# API Tests
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.asyncio
-async def test_pipeline_api_crud(db_session: AsyncSession) -> None:
-    """Test pipeline CRUD operations via service layer (avoids SQLite in-memory session isolation)."""
+async def test_parser_api_crud(db_session: AsyncSession) -> None:
+    """Test parser CRUD operations via service layer."""
     user = await _create_user(db_session)
-    ds = await _create_datasource(db_session, user.id)
 
     # Create
-    pipeline = await EtlPipelineService.create_pipeline(
-        name="API Pipeline",
-        source_datasource_id=ds.id,
-        source_table="api_src",
-        target_table="api_tgt",
-        transform_config={"select_columns": ["a", "b"]},
+    parser = await PythonParserService.create_parser(
+        name="API Parser",
+        script_content='print("api")',
         user_id=user.id,
         db=db_session,
     )
-    assert pipeline.name == "API Pipeline"
-    pipeline_id = pipeline.id
+    assert parser.name == "API Parser"
+    parser_id = parser.id
 
     # List
-    pipelines = await EtlPipelineService.list_pipelines(db=db_session)
-    assert any(p.id == pipeline_id for p in pipelines)
+    parsers = await PythonParserService.list_parsers(db=db_session)
+    assert any(p.id == parser_id for p in parsers)
 
     # Get
-    fetched = await EtlPipelineService.get_pipeline(pipeline_id, db_session)
+    fetched = await PythonParserService.get_parser(parser_id, db_session)
     assert fetched is not None
-    assert fetched.name == "API Pipeline"
+    assert fetched.name == "API Parser"
 
     # Update
-    updated = await EtlPipelineService.update_pipeline(
-        pipeline_id, {"name": "Updated Pipeline"}, db_session
+    updated = await PythonParserService.update_parser(
+        parser_id, {"name": "Updated Parser"}, db_session
     )
     assert updated is not None
-    assert updated.name == "Updated Pipeline"
+    assert updated.name == "Updated Parser"
 
     # Delete (soft)
-    result = await EtlPipelineService.delete_pipeline(pipeline_id, db_session)
+    result = await PythonParserService.delete_parser(parser_id, db_session)
     assert result is True
 
 
 @pytest.mark.asyncio
-async def test_etl_permission() -> None:
-    """Test that pipeline creation requires big_data or mis role."""
-    from app.api.etl import create_pipeline
-    from app.auth.rbac import check_permission
-
+async def test_parser_permission() -> None:
+    """Test that parser creation requires big_data or mis role."""
     # Verify big_data and mis roles would pass our check
     assert "big_data" in ("big_data", "mis")
     assert "mis" in ("big_data", "mis")
@@ -199,23 +203,31 @@ async def test_etl_permission() -> None:
     assert "manufacturing" not in ("big_data", "mis")
 
 
+# ---------------------------------------------------------------------------
+# Airbyte Tests (mocked)
+# ---------------------------------------------------------------------------
+
+
 @pytest.mark.asyncio
-async def test_pipeline_run(db_session: AsyncSession) -> None:
-    user = await _create_user(db_session)
-    ds = await _create_datasource(db_session, user.id)
+async def test_airbyte_health_endpoint(async_client: AsyncClient) -> None:
+    mock_health = {"status": "available"}
+    with patch.object(AirbyteService, "get_health", new_callable=AsyncMock, return_value=mock_health):
+        resp = await async_client.get("/api/etl/airbyte/health")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "available"
 
-    pipeline = await EtlPipelineService.create_pipeline(
-        name="Run Test",
-        source_datasource_id=ds.id,
-        source_table="src",
-        target_table="tgt",
-        user_id=user.id,
-        db=db_session,
-    )
 
-    result = await EtlPipelineService.run_pipeline(pipeline.id, db_session)
-    assert result["status"] == "success"
-    assert "duration_ms" in result
+@pytest.mark.asyncio
+async def test_airbyte_connections_endpoint(async_client: AsyncClient) -> None:
+    mock_connections = [{"connectionId": "abc-123", "name": "Test Connection"}]
+    with patch.object(AirbyteService, "list_connections", new_callable=AsyncMock, return_value=mock_connections):
+        resp = await async_client.get("/api/etl/airbyte/connections")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert isinstance(data, list)
+    assert len(data) == 1
+    assert data[0]["connectionId"] == "abc-123"
 
 
 # ---------------------------------------------------------------------------

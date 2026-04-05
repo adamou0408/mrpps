@@ -333,26 +333,51 @@ function createMockInterceptor(instance: AxiosInstance) {
       return config;
     }
 
-    // ETL Pipelines
-    if (url.match(/\/etl\/pipelines\/[^/]+\/run/) && method === 'POST') {
-      config.adapter = () => mockResponse({ status: 'success', rows: 1250, duration_ms: 3420 });
+    // Airbyte mocks
+    if (url.match(/\/etl\/airbyte\/health/)) {
+      config.adapter = () => mockResponse({ status: 'ok', version: '0.63.0' });
       return config;
     }
-    if (url.match(/\/etl\/pipelines\/[^/]+\/history/)) {
-      config.adapter = () => mockResponse([]);
-      return config;
-    }
-    if (url.match(/\/etl\/pipelines\/?$/) && method === 'GET') {
+    if (url.match(/\/etl\/airbyte\/connections$/) && method === 'GET') {
       config.adapter = () => mockResponse([
-        { id: 'pipe-001', name: '庫存資料同步', source_datasource_id: 'ds-001', source_table: 'ina_file', target_table: 'inventory_records', transform_config: { select_columns: ['ima_part_no', 'ima_on_hand', 'ima_safety_stk'] }, cron_expression: '0 */2 * * *', is_active: true, last_run_at: '2026-04-04T06:00:00Z', last_run_status: 'success', last_run_duration_ms: 3420, last_run_rows: 125000, created_by: 'demo-001', created_at: '2026-03-20T10:00:00Z', updated_at: '2026-04-04T06:00:00Z' },
-        { id: 'pipe-002', name: 'BOM 結構匯入', source_datasource_id: 'ds-001', source_table: 'bma_file', target_table: 'bom_records', transform_config: { select_columns: ['bma_parent', 'bma_child', 'bma_qty'] }, cron_expression: '0 6 * * *', is_active: true, last_run_at: '2026-04-04T06:00:00Z', last_run_status: 'success', last_run_duration_ms: 8920, last_run_rows: 450000, created_by: 'demo-001', created_at: '2026-03-22T08:00:00Z', updated_at: '2026-04-04T06:00:00Z' },
-        { id: 'pipe-003', name: '測試數據匯入', source_datasource_id: 'ds-002', source_table: 'test_results', target_table: 'test_records', transform_config: { select_columns: ['batch_id', 'yield_rate', 'total_units'] }, cron_expression: '30 * * * *', is_active: true, last_run_at: '2026-04-04T07:30:00Z', last_run_status: 'running', last_run_duration_ms: null, last_run_rows: null, created_by: 'demo-001', created_at: '2026-03-25T14:00:00Z', updated_at: '2026-04-04T07:30:00Z' },
+        { connectionId: 'conn-001', name: 'Tiptop Oracle → Pigsty', source: { name: 'Tiptop', sourceName: 'Oracle' }, destination: { name: 'Pigsty', destinationName: 'PostgreSQL' }, status: 'active', schedule: { units: 1, timeUnit: 'hours' } },
+        { connectionId: 'conn-002', name: 'Test DB → Pigsty', source: { name: 'Test Results', sourceName: 'PostgreSQL' }, destination: { name: 'Pigsty', destinationName: 'PostgreSQL' }, status: 'active', schedule: { units: 15, timeUnit: 'minutes' } },
+        { connectionId: 'conn-003', name: 'Legacy MySQL → Pigsty', source: { name: 'Legacy System', sourceName: 'MySQL' }, destination: { name: 'Pigsty', destinationName: 'PostgreSQL' }, status: 'inactive', schedule: null },
       ]);
       return config;
     }
-    if (url.match(/\/etl\/pipelines\/?$/) && method === 'POST') {
-      const body = config.data ? JSON.parse(config.data as string) : {};
-      config.adapter = () => mockResponse({ id: `pipe-${Date.now()}`, ...body, is_active: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+    if (url.match(/\/etl\/airbyte\/connections\/[^/]+\/sync/) && method === 'POST') {
+      config.adapter = () => mockResponse({ jobId: 'job-123', status: 'running' });
+      return config;
+    }
+
+    // Python Parser mocks
+    if (url.match(/\/etl\/parsers$/) && method === 'GET') {
+      config.adapter = () => mockResponse([
+        { id: 'parser-001', name: 'BOM 展開計算', description: '每日展開多階 BOM 並寫入彙整表', script_content: '# BOM expansion\nimport pandas as pd\nlogger.info("done")', cron_expression: '0 6 * * *', is_active: true, timeout_seconds: 300, last_run_at: '2026-04-05T06:00:00Z', last_run_status: 'success', last_run_duration_ms: 12500, created_by: 'demo-001', created_at: '2026-04-01T10:00:00Z', updated_at: '2026-04-04T06:00:00Z' },
+        { id: 'parser-002', name: 'Flash 價格趨勢計算', description: '每小時抓取 Flash 報價並計算移動平均', script_content: '# Flash pricing\nimport pandas as pd\nlogger.info("done")', cron_expression: '0 * * * *', is_active: true, timeout_seconds: 120, last_run_at: '2026-04-05T07:00:00Z', last_run_status: 'success', last_run_duration_ms: 8200, created_by: 'demo-001', created_at: '2026-04-02T14:00:00Z', updated_at: '2026-04-05T07:00:00Z' },
+        { id: 'parser-003', name: '良率統計日報', description: '每日統計各產品良率並寄送報告', script_content: '# Yield report\nimport pandas as pd\nlogger.info("done")', cron_expression: '30 7 * * *', is_active: true, timeout_seconds: 300, last_run_at: '2026-04-05T07:30:00Z', last_run_status: 'failed', last_run_duration_ms: 45000, last_run_log: 'Error: column "yield_rate" not found in table "test_results_v2"', created_by: 'demo-001', created_at: '2026-04-03T09:00:00Z', updated_at: '2026-04-05T07:30:00Z' },
+      ]);
+      return config;
+    }
+    if (url.match(/\/etl\/parsers\/validate/) && method === 'POST') {
+      config.adapter = () => mockResponse({ valid: true, error: null });
+      return config;
+    }
+    if (url.match(/\/etl\/parsers\/[^/]+\/run/) && method === 'POST') {
+      config.adapter = () => mockResponse({ status: 'success', stdout: '2026-04-05 08:00:00 INFO 腳本執行完成\n處理 1,250 筆資料', stderr: '' }, 1500);
+      return config;
+    }
+    if (url.match(/\/etl\/parsers\/[^/]+\/history/)) {
+      config.adapter = () => mockResponse([
+        { run_at: '2026-04-05T06:00:00Z', status: 'success', duration_ms: 12500 },
+        { run_at: '2026-04-04T06:00:00Z', status: 'success', duration_ms: 11800 },
+        { run_at: '2026-04-03T06:00:00Z', status: 'failed', duration_ms: 45000 },
+      ]);
+      return config;
+    }
+    if (url.match(/\/etl\/parsers/) && method === 'POST') {
+      config.adapter = () => mockResponse({ id: 'parser-new', name: 'New Parser', script_content: '', is_active: true });
       return config;
     }
 
