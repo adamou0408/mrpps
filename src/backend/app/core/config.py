@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     # ---- Encryption (Fernet) for stored DB passwords --------------------
     ENCRYPTION_KEY: str = ""
 
+    # ---- Airbyte --------------------------------------------------------
+    AIRBYTE_URL: str = "http://airbyte-server:8001"
+    AIRBYTE_USERNAME: str = "airbyte"
+    AIRBYTE_PASSWORD: str = "password"
+
+    # ---- Pigsty (target PostgreSQL) -------------------------------------
+    PIGSTY_DATABASE_URL: str = "postgresql://postgres:postgres@pigsty:5432/mrp_platform"
+
     # ---- Metabase -------------------------------------------------------
     METABASE_URL: str = "http://metabase:3000"
     METABASE_ADMIN_EMAIL: str = "admin@mrp-platform.local"

@@ -13,6 +13,20 @@ from app.core.models import SyncConfig
 logger = logging.getLogger(__name__)
 
 
+async def get_airbyte_status() -> dict[str, Any]:
+    """Check Airbyte health and list connections."""
+    from app.etl.airbyte_service import AirbyteService
+
+    health = await AirbyteService.get_health()
+    connections: Any = []
+    if health.get("status") != "unavailable":
+        connections = await AirbyteService.list_connections()
+    return {
+        "airbyte_health": health,
+        "airbyte_connections": connections,
+    }
+
+
 async def get_sync_status(db: AsyncSession) -> list[dict[str, Any]]:
     """Return the current status of all sync configs with lag information."""
     stmt = select(SyncConfig).order_by(SyncConfig.created_at.desc())

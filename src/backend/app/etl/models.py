@@ -9,7 +9,6 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
-    JSON,
     String,
     Text,
 )
@@ -20,30 +19,24 @@ from app.core.database import Base
 from app.core.models import TimestampMixin
 
 
-class EtlPipeline(TimestampMixin, Base):
-    __tablename__ = "etl_pipelines"
+class PythonParser(TimestampMixin, Base):
+    __tablename__ = "python_parsers"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    source_datasource_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("data_sources.id"), nullable=False
-    )
-    source_table: Mapped[str] = mapped_column(String(255), nullable=False)
-    target_table: Mapped[str] = mapped_column(String(255), nullable=False)
-    transform_config: Mapped[Optional[dict[str, Any]]] = mapped_column(
-        JSON, nullable=True
-    )
+    script_content: Mapped[str] = mapped_column(Text, nullable=False)
     cron_expression: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=300, nullable=False)
     last_run_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     last_run_status: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     last_run_duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    last_run_rows: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    last_run_log: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
