@@ -16,8 +16,8 @@ import {
   ExperimentOutlined,
   SyncOutlined,
   BarChartOutlined,
-  LineChartOutlined,
   BuildOutlined,
+  FundOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -82,8 +82,8 @@ const MainLayout: React.FC = () => {
       label: '資料分析',
       children: [
         { key: '/etl/pipelines', icon: <BuildOutlined />, label: 'ETL Pipeline' },
-        { key: '/bi/reports', icon: <LineChartOutlined />, label: 'BI 報表' },
-        { key: '/bi/dashboards', icon: <BarChartOutlined />, label: '自訂 Dashboard' },
+        { key: '/bi/dashboards', icon: <FundOutlined />, label: 'Metabase 儀表板' },
+        { key: '/bi/questions', icon: <BarChartOutlined />, label: 'Metabase 報表' },
       ],
     },
   ];
@@ -113,7 +113,8 @@ const MainLayout: React.FC = () => {
     if (path.startsWith('/dashboards/quality')) return '/dashboards/quality';
     if (path.startsWith('/dashboards/sync')) return '/dashboards/sync';
     if (path.startsWith('/etl/pipelines')) return '/etl/pipelines';
-    if (path.startsWith('/bi/reports')) return '/bi/reports';
+    if (path.startsWith('/bi/questions')) return '/bi/questions';
+    if (path.startsWith('/bi/embed')) return '/bi/dashboards';
     if (path.startsWith('/bi/dashboards')) return '/bi/dashboards';
     return '/dashboard';
   };

@@ -44,12 +44,11 @@ const App: React.FC = () => {
         <Route path="dashboards/sync" element={<SyncDashboard />} />
         <Route path="sync/config" element={<SyncConfigList />} />
         <Route path="etl/pipelines" element={<PipelineList />} />
-        <Route path="bi/reports" element={<ReportList />} />
-        <Route path="bi/reports/new" element={<ReportBuilder />} />
-        <Route path="bi/reports/:id" element={<ReportBuilder />} />
-        <Route path="bi/dashboards" element={<DashboardList />} />
-        <Route path="bi/dashboards/new" element={<DashboardBuilder />} />
-        <Route path="bi/dashboards/:id" element={<DashboardBuilder />} />
+        <Route path="bi" element={<Navigate to="/bi/dashboards" replace />} />
+        <Route path="bi/dashboards" element={<MetabaseDashboards />} />
+        <Route path="bi/questions" element={<MetabaseQuestions />} />
+        <Route path="bi/embed/:type/:id" element={<MetabaseEmbed />} />
+        <Route path="bi/embed" element={<MetabaseEmbed />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
